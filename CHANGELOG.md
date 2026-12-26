@@ -8,6 +8,7 @@ Work after the hackathon goes under [Unreleased]. The hackathon build is the tag
 - A "Try it on Telegram" button on the website (home page top and bottom, /how, /partners). On a phone it opens the bot; on a laptop it shows a QR and a link, because Telegram also works on computers. Before this the website talked about the bot but never linked to it.
 - A one-tap demo in the bot (`/start demo`, what the button opens): two English lines, a sample loan ad, the real card and Hindi voice, then what they mean in English. The normal `/start` is unchanged. After the first time the sample is answered from the cache, so demos use no AI quota.
 - The bot has its own picture (`docs/media/bot-picture.png`: a rupee with sound waves), an about line and a description, set on the live bot on 27 Dec 2026.
+- The browser tab icon is the same rupee with sound waves (`web/public/favicon.png`); before, it was the starter template's purple lightning bolt.
 - `scripts/set_bot_profile.py`: shows, and with `--apply` sets, the bot's about line, description and picture. `scripts/make_bot_qr.py` makes the QR.
 
 ### Changed (D63: the helper app is for the phone only)

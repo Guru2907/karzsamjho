@@ -1,6 +1,8 @@
 import { Outlet, Route, Routes } from 'react-router-dom'
+import { PhoneOnly } from '@/components/PhoneOnly'
 import { TopBar } from '@/components/TopBar'
 import { Toaster } from '@/components/ui/sonner'
+import { useIsPhone } from '@/lib/useIsPhone'
 import AppHome from '@/pages/AppHome'
 import CaseDetail from '@/pages/CaseDetail'
 import Cases from '@/pages/Cases'
@@ -16,8 +18,18 @@ import SiteLayout from '@/site/SiteLayout'
 // - the public website (/, /how, /partners, /join and its own 404) with its own layout in web/src/site/;
 // - the PWA (/app, /check, /cases) with the app top bar. The PWA never links to the website,
 //   and the website never opens the PWA on a laptop: it shows a QR for the phone (D57).
+// The PWA itself is for the phone only (D63): on a laptop its pages are not drawn at all, so no app
+// code runs there; the laptop gets the QR screen.
 
 function AppLayout() {
+  const phone = useIsPhone()
+  if (!phone) {
+    return (
+      <div className="min-h-svh bg-background text-foreground">
+        <PhoneOnly />
+      </div>
+    )
+  }
   return (
     <div className="min-h-svh bg-background text-foreground">
       <TopBar />

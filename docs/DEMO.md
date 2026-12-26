@@ -23,7 +23,7 @@ Stage roles (to be assigned): presenter · phone · laptop · technical answers.
 ## Luck-proofing
 - Usage limits (D62): one phone or one Telegram chat gets 3 NEW photo or voice checks a minute and 10 a day. A photo checked before (the cached demo ads) is free and never counts. In a live demo, do not send more than 3 new photos in one minute from the same phone; if "Thoda ruko. Ek minute baad dobara bhejo." appears, show a cached ad meanwhile. For a long demo day raise `LIMIT_AI_PER_DAY` on the server.
 1. Use the printed demo-pack images (02 for LIVE 1, 08 and 10 for LIVE 2), each run once before the pitch. A fresh photo only if time allows.
-2. Telegram stalls 5 s -> laptop runs the same ad on /check.
+2. Telegram stalls 5 s -> laptop runs the same ad on /check. Since D63 the app is phone only: on the laptop open /check in Chrome's phone view BEFORE the pitch (F12, then the phone icon, then reload), or use a second phone.
 3. Voice fails -> "the card works without audio", move on.
 4. Network gone -> backup video from the matching point; keep talking.
 5. Nobody types live. Speaker paired and charged.

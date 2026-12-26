@@ -53,6 +53,7 @@ Health check: open http://localhost:8000/api/health (add `?fresh=true` to re-che
 | Gemini 429 / RESOURCE_EXHAUSTED | Daily or per-minute quota; Qwen should answer; daily quota resets 1:30 PM IST |
 | 503 "high demand" | Provider busy; fallback handles it; retry later |
 | edge-tts error | Internet issue; the card is still sent; check hotspot |
+| The laptop shows "The helper app works on your phone" instead of the app | Meant (D63): the helper app is for phones. To work on it on a laptop: Chrome or Edge, F12, the phone icon ("Toggle device toolbar"), then reload. A real phone on the same network opens `http://<laptop address>:5173/app` |
 | Web can't reach API | Check the Vite proxy and that the API runs with --host 0.0.0.0 |
 | `ModuleNotFoundError` | venv not active, or `pip install -r api/requirements.txt` |
 | Everything slow | Check network; switch to hotspot; demo uses cached ads |

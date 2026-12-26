@@ -4,6 +4,9 @@ Work after the hackathon goes under [Unreleased]. The hackathon build is the tag
 
 ## [Unreleased]
 
+### Changed (D63: the helper app is for the phone only)
+- On a laptop or desktop, `/app`, `/check` and `/cases` now show one screen, "The helper app works on your phone", with the QR to scan. The app itself is not drawn there. Phones and tablets get the app as before. Making a laptop window narrow changes nothing: the rule is finger or mouse, not width.
+
 ### Added (D62: usage limits without a login)
 - One person gets 10 new photo or voice checks a day and 3 a minute, and 30 SMS checks a day. "One person" is one Telegram chat, or one network address for the helper app. A repeated photo is free and never counts.
 - All helper-app users together get at most 40 new photo or voice checks a day, so Telegram, the borrower's main door, always keeps its share of the free AI quota.

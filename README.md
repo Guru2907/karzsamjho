@@ -11,7 +11,7 @@ Hackathon version: see tag `colossus-submission` (COLOSSUS 3.0, 13-14 Nov 2026).
 **New here? Read [docs/START_HERE.md](docs/START_HERE.md) first.**
 
 ## Try it
-- Website and helper app: https://karzsamjho.vercel.app (the helper app's home is at `/app`; it can be installed from there. On a laptop the website shows a QR for the phone)
+- Website and helper app: https://karzsamjho.vercel.app (the helper app's home is at `/app`; it can be installed from there. On a laptop the website and the app's own addresses show a QR for the phone: the helper app is for phones)
 - API health: https://karzsamjho-api.onrender.com/api/health (free tier: the first call after a pause can take up to a minute)
 - Telegram bot: https://t.me/karzsamjho_demo_bot (runs on Render next to the API; the first message after a pause can take up to a minute)
 

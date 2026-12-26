@@ -4,6 +4,12 @@ Work after the hackathon goes under [Unreleased]. The hackathon build is the tag
 
 ## [Unreleased]
 
+## [v2.0.0] - 2026-12-27
+Everything built after the hackathon (tag `colossus-submission`).
+
+### Docs (v2.0.0)
+- README rewritten: about, one-tap demo, usage limits in plain words, what to know before trusting it, and what each person built.
+
 ### Added (D64: try the Telegram bot from the website)
 - A "Try it on Telegram" button on the website (home page top and bottom, /how, /partners). On a phone it opens the bot; on a laptop it shows a QR and a link, because Telegram also works on computers. Before this the website talked about the bot but never linked to it.
 - A one-tap demo in the bot (`/start demo`, what the button opens): two English lines, a sample loan ad, the real card and Hindi voice, then what they mean in English. The normal `/start` is unchanged. After the first time the sample is answered from the cache, so demos use no AI quota.

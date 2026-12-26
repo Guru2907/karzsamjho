@@ -47,7 +47,7 @@ async def _lifespan(_app):
     db.close_pools()
 
 
-app = FastAPI(title="KarzSamjho API", version="0.3.0", lifespan=_lifespan)
+app = FastAPI(title="KarzSamjho API", version="2.0.0", lifespan=_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],

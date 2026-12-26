@@ -1,0 +1,8 @@
+# P13 · Try the Telegram bot from the website
+- When: 27 Dec 2026, 4:15 AM IST · Who: agent for Gurpreet
+- Did: D64. A "Try it on Telegram" button on the home page, /how and /partners (phone: opens the bot; laptop: QR + link). It opens the bot with ?start=demo: English intro, sample ad, the real card and Hindi voice, the meaning in English. Normal /start unchanged. A script for the bot's about line, description and picture that only shows them unless --apply.
+- Files: bot/main.py, web/src/site/TryTelegram.tsx (new), web/src/lib/bot.ts (new), web/public/qr-telegram.png (new), web/src/pages/Landing.tsx, How.tsx, Partners.tsx, AppHome.tsx, web/src/site/Sections.tsx, scripts/set_bot_profile.py (new), scripts/make_bot_qr.py (new), api/tests/test_bot.py, CLAUDE.md, README.md, CHANGELOG.md, docs/DECISIONS.md, docs/TASKS.md, docs/RUNBOOK.md, docs/ARCHITECTURE.md, docs/DEMO.md
+- Proof: `pytest -q` -> 704 passed (700 + 4 new); `npm run build` passes. The demo ran through a local API with the real AI and voice and a stand-in for Telegram: 5 messages in 5.4 s for the first visitor, 0.5 s for the second, 1 AI read in total. In headless Chrome the button opens the QR window on a laptop and links straight to the bot on a phone, on all three pages. The QR reads back with ZXing at 820, 288 and 160 px.
+- Status in docs/TASKS.md: review
+- Next: after the merge and Render's redeploy, tap the button on a real phone; then run set_bot_profile.py --apply once the words are approved.
+- Broken / risks: NOT tried inside real Telegram yet (a second bot on the same token would clash with Render). Vercel can go live before Render: for those minutes the button opens the bot but shows the normal Hindi welcome. The bot's live profile is NOT changed by this PR.

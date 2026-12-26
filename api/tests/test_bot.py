@@ -725,3 +725,55 @@ def test_no_token_means_no_bot_key_header(monkeypatch):
     import dataclasses
     monkeypatch.setattr(bot, "settings", dataclasses.replace(bot.settings, telegram_bot_token=""))
     assert "X-Bot-Key" not in bot._http(5).headers
+
+
+# ---------------------------------------------------------------- the website's one-tap demo: /start demo (D64)
+def demo_update():
+    update = FakeUpdate()
+
+    async def reply_photo(photo, caption=None):
+        update.message.sent.append(("photo", bytes(photo), caption))
+    update.message.reply_photo = reply_photo
+    return update
+
+
+def test_start_demo_sends_ad_then_real_card_and_voice_then_english(monkeypatch):
+    posts = fake_check_api(monkeypatch, httpx.Response(200, json=RESULT))
+    update, context = demo_update(), SimpleNamespace(args=["demo"], chat_data={})
+    asyncio.run(bot.start(update, context))
+    ad = bot.DEMO_OFFER.read_bytes()
+    assert [m[0] for m in update.message.sent] == ["text", "photo", "text", "audio", "text"]
+    assert update.message.sent[0][1] == bot.MSG_DEMO_INTRO and update.message.sent[1][1] == ad
+    assert update.message.sent[2][1] == bot.card_text(RESULT)            # the same card Raju gets
+    assert update.message.sent[4][1] == bot.MSG_DEMO_END
+    assert len(posts) == 1 and posts[0][1]["files"]["image"][1] == ad    # a real check of that ad
+    assert "last_check" not in context.chat_data                         # never linked to a later case
+
+
+def test_normal_start_is_unchanged(monkeypatch):
+    posts = fake_check_api(monkeypatch, AssertionError("no check on a normal /start"))
+    for args in ([], None, ["something"]):
+        update = demo_update()
+        asyncio.run(bot.start(update, SimpleNamespace(args=args, chat_data={})))
+        assert update.message.sent == [("text", bot.MSG_START)]
+    assert posts == []
+
+
+def test_demo_with_no_card_shows_the_message_and_no_closing_line(monkeypatch):
+    detail = {"code": "LIMIT", "text_hi": "Thoda ruko."}
+    fake_check_api(monkeypatch, httpx.Response(429, json={"detail": detail}))
+    update = demo_update()
+    asyncio.run(bot.start(update, SimpleNamespace(args=["demo"], chat_data={})))
+    assert [m[0] for m in update.message.sent] == ["text", "photo", "text"]
+    assert update.message.sent[-1] == ("text", "Thoda ruko.")
+
+
+def test_demo_words_match_the_sample_ads_expected_answer():
+    """The English lines quote numbers; they must stay the ones the demo pack expects for that ad."""
+    import json
+    pack = json.loads((bot.DEMO_OFFER.parents[1] / "demo_pack.json").read_text(encoding="utf-8"))
+    items = next(v for v in pack.values() if isinstance(v, list))
+    want = next(i for i in items if i["file"].endswith(bot.DEMO_OFFER.name))["expected"]
+    for key in ("in_hand", "repay_total", "extra"):
+        assert f"₹{want[key]:,.0f}" in bot.MSG_DEMO_END
+    assert f"{want['tenure_days']} days" in bot.MSG_DEMO_END and f"₹{want['fees']:,.0f}" in bot.MSG_DEMO_AD

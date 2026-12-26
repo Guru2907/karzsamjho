@@ -1,5 +1,6 @@
 import { ArrowRight, Check, X } from 'lucide-react'
 import { GetTheApp } from '@/site/AppQr'
+import { TryTelegram } from '@/site/TryTelegram'
 import { Columns, PageHero, Section } from '@/site/Page'
 import { ScrollText, StickySteps, TypedLines, type Step } from '@/site/fx'
 import { CountUp, Reveal } from '@/site/motion'
@@ -242,8 +243,9 @@ export default function How() {
             </Reveal>
           ))}
         </ul>
-        <div className="mt-14">
+        <div className="mt-14 flex flex-wrap items-center gap-4">
           <GetTheApp />
+          <TryTelegram />
         </div>
       </Section>
     </>

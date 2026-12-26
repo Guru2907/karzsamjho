@@ -1,3 +1,4 @@
+import { BOT_URL } from '@/lib/bot'
 import { Link } from 'react-router-dom'
 import { Camera, ChevronRight, FolderOpen, Send, type LucideIcon } from 'lucide-react'
 import { InstallPrompt } from '@/components/InstallPrompt'
@@ -6,7 +7,6 @@ import { InstallPrompt } from '@/components/InstallPrompt'
 // read the website. Short on purpose: what it is, the three things it does, how a check works.
 // The installed app starts here (manifest start_url). It never links to the public website.
 
-const BOT_URL = 'https://t.me/karzsamjho_demo_bot'
 
 type Tile = { icon: LucideIcon; title: string; body: string } & ({ to: string } | { href: string })
 

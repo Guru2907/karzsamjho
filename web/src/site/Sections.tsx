@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type Stats } from '@/lib/api'
 import { CountUp, EASE, Reveal, Rule } from './motion'
 import { GetTheApp } from './AppQr'
+import { TryTelegram } from './TryTelegram'
 import { SHELL } from './shell'
 
 // The sections of the public Home page below the scroll story (H2, H3, H7; D47).
@@ -260,8 +261,9 @@ export function CallToAction() {
           >
             Ek photo. <span className="text-primary">Ek awaaz.</span>
           </motion.p>
-          <div className="mt-12">
+          <div className="mt-12 flex flex-wrap items-center gap-4">
             <GetTheApp />
+            <TryTelegram />
           </div>
         </div>
       </div>

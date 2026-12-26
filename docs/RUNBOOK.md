@@ -30,6 +30,8 @@ Health check: open http://localhost:8000/api/health (add `?fresh=true` to re-che
   Environment: the keys from the local .env, TELEGRAM_BOT_TOKEN (the demo bot), API_URL (its own address), DATABASE_URL (Neon), PYTHON_VERSION=3.12.7.
   The bot runs here; do NOT also run it on a laptop with the same token (two programs polling one token fight over messages).
   Bot commands (BotFather /setcommands): start, bhasha, log, helper.
+  Bot profile (about, description, picture, D64): `python scripts/set_bot_profile.py` shows the words; `--apply` sets them on the LIVE bot whose token is in .env.
+  The website's Telegram button opens `?start=demo`; if it shows the Hindi welcome instead of the demo, Render still runs an older version of the bot.
   Keys live only in Render's dashboard, never in the repo.
 - Web: Vercel project, Root Directory `web`, Vite, build `npm run build`, output `dist`, Node 22.
   `web/vercel.json` forwards /api/* to the Render API (checks, audio, PDFs; no CORS) and sends every other path to index.html.

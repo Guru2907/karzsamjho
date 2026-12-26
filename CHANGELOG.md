@@ -4,6 +4,14 @@ Work after the hackathon goes under [Unreleased]. The hackathon build is the tag
 
 ## [Unreleased]
 
+### Added (D62: usage limits without a login)
+- One person gets 10 new photo or voice checks a day and 3 a minute, and 30 SMS checks a day. "One person" is one Telegram chat, or one network address for the helper app. A repeated photo is free and never counts.
+- All helper-app users together get at most 40 new photo or voice checks a day, so Telegram, the borrower's main door, always keeps its share of the free AI quota.
+- A case code: after 10 wrong codes in an hour from one person, the door waits until the next hour, so a code cannot be found by trying them all (closes P7).
+- New cases: 10 a day per person. Entries on one case: 50 a day.
+- Over a limit the person sees a plain Hindi line ("Aaj ki limit poori ho gayi. Kal dobara bhejo."), in Telegram and in the app, never an error code.
+- The limits are settings (`LIMIT_*` in `.env`). The counts are kept in the database, so a server restart does not reset them. Network addresses are stored only scrambled.
+
 ### Security (D61)
 - No login is added. Instead the doors only the Telegram bot needs are locked: the bot's memory per chat (`/api/telegram/...`) and the route that stores a borrower's masked number now need the bot's own key; anyone else gets 403.
 - Removed `GET /api/checks` (the list of every check). Nothing used it, and it showed every check to anyone. One check can still be opened by its id.

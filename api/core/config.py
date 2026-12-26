@@ -26,6 +26,13 @@ def _f(name: str, default: float) -> float:
         return default
 
 
+def _i(name: str, default: int) -> int:
+    try:
+        return int(_s(name) or default)
+    except ValueError:
+        return default
+
+
 @dataclass(frozen=True)
 class Settings:
     # Keys (never print these)
@@ -80,6 +87,16 @@ class Settings:
     max_check_image_bytes: int = 12 * 1024 * 1024   # the app sends the camera file as it is
     max_check_audio_bytes: int = 2 * 1024 * 1024    # a 60 s Telegram voice note is about 0.3 MB
     max_check_text_chars: int = 2000                # an SMS offer is short
+
+    # D62: usage limits without a login (api/core/limits.py). "One person" is one Telegram chat, or one
+    # network address for the web app. Ours, set from Groq's free plan (about 80 photo reads a day in all).
+    limit_ai_per_day: int = field(default_factory=lambda: _i("LIMIT_AI_PER_DAY", 10))        # new photo/voice checks, one person
+    limit_ai_per_minute: int = field(default_factory=lambda: _i("LIMIT_AI_PER_MINUTE", 3))   # same, in any one minute
+    limit_text_per_day: int = field(default_factory=lambda: _i("LIMIT_TEXT_PER_DAY", 30))    # SMS checks, one person
+    limit_web_ai_per_day: int = field(default_factory=lambda: _i("LIMIT_WEB_AI_PER_DAY", 40))  # every web caller together
+    limit_wrong_codes_per_hour: int = field(default_factory=lambda: _i("LIMIT_WRONG_CODES_PER_HOUR", 10))
+    limit_cases_per_day: int = field(default_factory=lambda: _i("LIMIT_CASES_PER_DAY", 10))  # new cases, one person
+    limit_events_per_case_per_day: int = field(default_factory=lambda: _i("LIMIT_EVENTS_PER_CASE_PER_DAY", 50))
 
     @property
     def bot_key(self) -> str:

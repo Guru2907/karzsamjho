@@ -1,5 +1,5 @@
-"""ALL database access (task A3; Postgres on Neon since D58). Tables: checks, cases, events, chats
-(docs/ARCHITECTURE.md). There is deliberately no "list every case": a case is found by its code (D59). No other file opens the database.
+"""ALL database access (task A3; Postgres on Neon since D58). Tables: checks, cases, events, chats,
+photos, usage_counts (docs/ARCHITECTURE.md). There is deliberately no "list every case": a case is found by its code (D59). No other file opens the database.
 
 Two backends, same SQL, same functions:
 - DATABASE_URL set (in .env / Render): Postgres, e.g. Neon. It lives outside the server, so data
@@ -77,6 +77,13 @@ CREATE TABLE IF NOT EXISTS photos (
     sha256    TEXT NOT NULL,
     data      {blob} NOT NULL
 );
+CREATE TABLE IF NOT EXISTS usage_counts (
+    who     TEXT NOT NULL,
+    period  TEXT NOT NULL,
+    kind    TEXT NOT NULL,
+    n       INTEGER NOT NULL,
+    PRIMARY KEY (who, period, kind)
+);
 """
 # Columns added after the first release: added to an older database on start-up (D58, D59).
 _LATER_COLUMNS = {"checks": ("lang",),
@@ -101,6 +108,11 @@ _pools_lock = threading.Lock()
 
 def now_ist() -> str:
     return datetime.now(IST).isoformat(timespec="seconds")
+
+
+def day_before(day: str) -> str:
+    """"2026-12-27" -> "2026-12-26"."""
+    return (datetime.fromisoformat(day) - timedelta(days=1)).date().isoformat()
 
 
 def _url() -> str:
@@ -418,3 +430,47 @@ def calls_on(case_id: str, date: str) -> int:
         row = conn.execute("SELECT COUNT(*) AS n FROM events WHERE case_id = ? AND channel = 'call' "
                            "AND substr(at, 1, 10) = ?", (case_id, date)).fetchone()
     return int(row["n"])
+
+
+
+# ---------------------------------------------------------------- usage counters (D62; the rules are in limits.py)
+# who: "tg:<chat key>", "ip:<scrambled address>", "web" or "case:<id>". period: an IST day
+# ("2026-12-27") or hour ("2026-12-27T03"). kind: ai | text | badcode | case | event.
+def usage_take(who: str, period: str, kind: str, limit: int) -> bool:
+    """Count one more if there are fewer than `limit` so far; False when the limit is reached.
+    ONE statement, so two requests at the same moment can never both take the last one."""
+    if limit <= 0:
+        return False
+    with _db() as conn:
+        done = conn.execute(
+            "INSERT INTO usage_counts (who, period, kind, n) VALUES (?, ?, ?, 1) "
+            "ON CONFLICT (who, period, kind) DO UPDATE SET n = usage_counts.n + 1 WHERE usage_counts.n < ?",
+            (who, period, kind, limit)).rowcount
+        conn.commit()
+    return done == 1
+
+
+def usage_add(who: str, period: str, kind: str, by: int = 1) -> None:
+    """Add `by` (or take away, with a minus) without a limit; never below zero."""
+    with _db() as conn:
+        conn.execute(
+            "INSERT INTO usage_counts (who, period, kind, n) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (who, period, kind) DO UPDATE SET n = usage_counts.n + ?",
+            (who, period, kind, max(by, 0), by))
+        conn.execute("UPDATE usage_counts SET n = 0 WHERE who = ? AND period = ? AND kind = ? AND n < 0",
+                     (who, period, kind))
+        conn.commit()
+
+
+def usage_count(who: str, period: str, kind: str) -> int:
+    with _db() as conn:
+        row = conn.execute("SELECT n FROM usage_counts WHERE who = ? AND period = ? AND kind = ?",
+                           (who, period, kind)).fetchone()
+    return int(row["n"]) if row else 0
+
+
+def usage_forget_before(day: str) -> None:
+    """Drop counts from before `day` (an IST day). Hour periods start with their day, so they go too."""
+    with _db() as conn:
+        conn.execute("DELETE FROM usage_counts WHERE period < ?", (day,))
+        conn.commit()

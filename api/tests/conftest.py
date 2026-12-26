@@ -20,6 +20,20 @@ def test_bot_token(monkeypatch):
     monkeypatch.setattr(config, "settings", dataclasses.replace(config.settings, telegram_bot_token="test-bot-token"))
 
 
+@pytest.fixture(autouse=True)
+def roomy_limits(monkeypatch):
+    """The usage limits (D62) are far out of the way in every test, and the per-minute memory starts
+    empty, so tests about maths, voice or cases never meet a limit. test_limits.py sets its own."""
+    import dataclasses
+    from api.core import config, limits
+    monkeypatch.setattr(config, "settings", dataclasses.replace(
+        config.settings, limit_ai_per_day=10_000, limit_ai_per_minute=10_000, limit_text_per_day=10_000,
+        limit_web_ai_per_day=10_000, limit_wrong_codes_per_hour=10_000, limit_cases_per_day=10_000,
+        limit_events_per_case_per_day=10_000))
+    limits._recent.clear()
+    monkeypatch.setitem(limits._cleaned, "day", "")
+
+
 @pytest.fixture
 def bot():
     """Headers that make a call count as our Telegram bot (X-Bot-Key, D61)."""
@@ -53,7 +67,7 @@ def temp_database(monkeypatch, tmp_path, request):
         config.settings, db_path=str(tmp_path / "test.db"), database_url=pg))
     if pg:
         with db._db() as conn:
-            conn.execute("TRUNCATE photos, events, cases, checks, chats")
+            conn.execute("TRUNCATE photos, events, cases, checks, chats, usage_counts")
 
 
 @pytest.fixture(scope="session")

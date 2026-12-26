@@ -45,7 +45,9 @@ export default function Cases() {
       rememberCase(found)
       navigate(`/cases/${found.id}`)
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 404 ? err.text_hi : ERROR_MESSAGES.SERVER_OFF)
+      // 404: no such code. 429: too many wrong codes, wait (D62). Both carry their own line.
+      const own = err instanceof ApiError && (err.status === 404 || err.status === 429)
+      setError(own ? err.text_hi : ERROR_MESSAGES.SERVER_OFF)
     } finally {
       setOpening(false)
     }

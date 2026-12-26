@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { FolderPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { api, type Case } from '@/lib/api'
+import { api, ApiError, type Case } from '@/lib/api'
 import { ERROR_MESSAGES } from '@/lib/format'
 import { maskPhone, rememberCase, spacedCode } from '@/lib/myCases'
 
@@ -60,8 +60,9 @@ export function NewCaseDialog({
       })
       rememberCase(c)
       setCreated(c)
-    } catch {
-      setError(ERROR_MESSAGES.SERVER_OFF)
+    } catch (err) {
+      // 429: today's limit of new cases (D62) has its own line
+      setError(err instanceof ApiError && err.status === 429 ? err.text_hi : ERROR_MESSAGES.SERVER_OFF)
     } finally {
       setSaving(false)
     }

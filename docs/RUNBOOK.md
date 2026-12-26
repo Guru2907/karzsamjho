@@ -65,6 +65,9 @@ Health check: open http://localhost:8000/api/health (add `?fresh=true` to re-che
 | Where is the evidence PDF? | Not in Telegram any more (D59). The borrower sends `/helper`; the helper types the code in the app (Cases) and taps Evidence PDF |
 | A helper cannot find a case | Cases are never listed (D59). Ask the borrower for the code (`/helper` in Telegram); a case made in the app shows its code at the top of the case page |
 | "Yeh case band ho chuka hai" | The case was closed (D60). Start a new case; in Telegram the next forwarded threat opens one by itself |
+| "Aaj ki limit poori ho gayi" / "Thoda ruko" / "Aaj bahut saare check ho chuke hain" | A usage limit (D62): 10 new photo or voice checks a day and 3 a minute per person, 40 a day for all web callers together. It ends by itself (next minute / midnight IST). To change a number set `LIMIT_AI_PER_DAY`, `LIMIT_AI_PER_MINUTE`, `LIMIT_WEB_AI_PER_DAY` (all in `.env.example`) in Render's environment and redeploy. API log: lines starting `limits` |
+| "Bahut baar galat code likha gaya" | 10 wrong case codes in one hour from one person (D62). Wait for the next hour; a case that is already open keeps working |
+| Is every web user counted as ONE person? | Look at the API log lines `limits usage: ip:xxxxxxxx counted ...` from two different phones. The 8 letters must differ. If they are the same, the proxy in front is not passing the caller's address: raise `LIMIT_AI_PER_DAY` until that is fixed |
 | How many Groq photo reads are left? | API log lines `read_image: engine=qwen ok ... remaining_tokens=... remaining_requests=...` |
 
 ## Network switch-over

@@ -24,9 +24,10 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 
-from api.core import cache, config, db, evidence, extract, fallback, harass, lender, maths, next_step, speak, verdict
+from api.core import (cache, config, db, evidence, extract, fallback, harass, lender, limits, maths, next_step, speak,
+                      verdict)
 from api.core.config import ensure_dirs
 from api.core.schemas import (Case, CaseIn, ChatLangIn, ChatState, CheckResult, CloseIn, Event, EventIn, PhoneIn, Stats,
                               VerifyResult)
@@ -140,6 +141,23 @@ def is_bot(request: Request) -> bool:
     return bool(key) and hmac.compare_digest(sent.encode(), key.encode())
 
 
+def _caller(request: Request) -> limits.Caller:
+    """Who is asking, for the usage limits (D62). Our bot: the Telegram chat it names in X-Chat-Key
+    (trusted only with the bot key). Anyone else: the network address, as the first proxy saw it."""
+    from_bot = is_bot(request)
+    chat = request.headers.get("x-chat-key", "")
+    address = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if not address and request.client:
+        address = request.client.host
+    return limits.caller(address, chat if from_bot and _CHAT_KEY.match(chat) else None, from_bot)
+
+
+@app.exception_handler(limits.OverLimit)
+async def _over_limit(request: Request, exc: limits.OverLimit):
+    """A usage limit is reached: 429 with a Hindi line the person sees as it is (D62)."""
+    return JSONResponse({"detail": {"code": "LIMIT", "text_hi": exc.text_hi}}, status_code=429)
+
+
 def bot_only(request: Request) -> None:
     """Routes only the bot needs (its memory per chat, the borrower's shared number) are closed to
     everyone else (D61). A page in a browser cannot hold a secret; the bot is a server, so it can."""
@@ -148,15 +166,19 @@ def bot_only(request: Request) -> None:
 
 
 async def run_check(image: bytes | None = None, text: str | None = None,
-                    audio: bytes | None = None, lang: str = "hi", source: str = "api") -> dict:
+                    audio: bytes | None = None, lang: str = "hi", source: str = "api",
+                    who: limits.Caller | None = None) -> dict:
     """One check, start to finish. The AI only reads; every number below is plain Python.
-    A voice note (audio, D6) is read like a pasted SMS: no cache, no second reading."""
+    A voice note (audio, D6) is read like a pasted SMS: no cache, no second reading.
+    who: the caller, for the usage limits (D62). A repeated photo is answered before they count."""
     start = time.perf_counter()
     key = cache.image_key(image, lang) if image is not None else None
     if key:
         hit = await _from_cache(key, start, lang)
         if hit:
             return hit
+    if who is not None:                  # an AI is about to read a NEW offer: count it, or stop here
+        await run_in_threadpool(limits.check, who, "text" if image is None and audio is None else "ai")
     try:
         if image is not None:
             read = await run_in_threadpool(extract.extract_from_image, image)
@@ -264,7 +286,7 @@ async def create_check(request: Request):
                 raise _no_card("UNREADABLE", extract.MSG_BAD_PHOTO)
             if len(image) > s.max_check_image_bytes:
                 raise _no_card("TOO_BIG", extract.MSG_BAD_PHOTO)
-            return await run_check(image=image, lang=lang, source=source)
+            return await run_check(image=image, lang=lang, source=source, who=_caller(request))
         voice = form.get("audio")                     # a Telegram voice note, OGG (D6, D33)
         if voice is not None and hasattr(voice, "read"):
             audio = await voice.read()
@@ -272,16 +294,16 @@ async def create_check(request: Request):
                 raise _no_card("UNREADABLE", extract.MSG_BAD_VOICE)
             if len(audio) > s.max_check_audio_bytes:
                 raise _no_card("TOO_BIG", extract.MSG_BAD_VOICE)
-            return await run_check(audio=audio, lang=lang, source=source)
+            return await run_check(audio=audio, lang=lang, source=source, who=_caller(request))
         if form.get("text"):
-            return await run_check(text=_short_text(form["text"]), lang=lang, source=source)
+            return await run_check(text=_short_text(form["text"]), lang=lang, source=source, who=_caller(request))
         raise HTTPException(422, "Send a form field named 'image', 'audio' or 'text'.")
     if content_type.startswith("application/json"):
         body = await request.json()
         if not isinstance(body, dict) or not body.get("text"):
             raise HTTPException(422, "Send JSON like {\"text\": \"...\"}.")
         return await run_check(text=_short_text(body["text"]), lang=_lang(body.get("lang")),
-                               source=str(body.get("source") or "api")[:20])
+                               source=str(body.get("source") or "api")[:20], who=_caller(request))
     raise HTTPException(415, "Send multipart form data (image) or JSON (text).")
 
 
@@ -369,9 +391,11 @@ def _rules(event: dict, calls_that_day: int) -> list[str]:
 
 
 @app.post("/api/cases", response_model=Case)
-def create_case(body: CaseIn):
+def create_case(body: CaseIn, request: Request):
     """A new case with its own 8-digit code (D59). The phone is masked here, so even a client that
-    sends the full number never gets it stored. There is no "list every case": find one by its code."""
+    sends the full number never gets it stored. There is no "list every case": find one by its code.
+    One person opens only so many a day (D62)."""
+    limits.new_case(_caller(request))
     return _with_day(db.create_case(
         body.borrower_name, body.lender_name, body.check_id,
         borrower_phone=evidence.mask_phone(body.borrower_phone),
@@ -379,11 +403,15 @@ def create_case(body: CaseIn):
 
 
 @app.get("/api/cases/code/{code}", response_model=Case)
-def get_case_by_code(code: str):
-    """The helper types the borrower's code ("4821 7730" or "48217730")."""
+def get_case_by_code(code: str, request: Request):
+    """The helper types the borrower's code ("4821 7730" or "48217730"). Too many wrong codes in
+    an hour from one person and the door waits, so a code cannot be found by trying them all (D62)."""
+    who = _caller(request)
+    limits.code_try(who)
     digits = re.sub(r"\D", "", code)
     case = db.get_case_by_code(digits) if len(digits) == 8 else None
     if case is None:
+        limits.wrong_code(who)
         raise HTTPException(404, {"code": "NO_CASE", "text_hi": "Yeh code nahi mila. Dobara dekh kar likho."})
     return _with_day(case)
 
@@ -486,6 +514,7 @@ def _log_event(case_id: str, body: EventIn, photos_raw: list[bytes]) -> dict:
     event = {"at": when.isoformat(timespec="seconds"), "channel": body.channel.strip().lower(),
              "contacted": body.contacted.strip().lower(), "text": body.text, "threat_type": threat_type,
              "photos": [{"id": p["id"], "sha256": p["sha256"]} for p in photos]}
+    limits.new_event(case_id)                # so many a day on one case (D62); raises the 429
     with _chain_lock:
         # calls on that date INCLUDING this one (H6 counts the call being logged now)
         calls = db.calls_on(case_id, event["at"][:10]) + (1 if event["channel"] == "call" else 0)

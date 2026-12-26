@@ -122,6 +122,7 @@ Groq 429 -> switch to Gemini at once (never wait for retry-after).
 - events: seq, id, case_id, at, channel, contacted, text, rules, hash, prev_hash, threat_type
 - photos: id, event_id, case_id, position, sha256, data (cleaned JPEG)
 - chats: chat_key (HMAC), lang (the bot's /bhasha choice)
+- usage_counts: who (tg:<chat key> | ip:<scrambled address> | web | case:<id>), period (an IST day or hour), kind (ai | text | badcode | case | event), n (D62; rows older than yesterday are dropped)
 An older database gets the newer columns and tables on start-up (db.init_db). Photos and checks are never deleted by the app.
 
 ## Privacy and safety, in one place
@@ -132,4 +133,5 @@ An older database gets the newer columns and tables on start-up (db.init_db). Ph
 - Keys and DATABASE_URL live only in .env (git-ignored) and in Render's dashboard.
 - Who may call what (D61): the web app's routes are open to anyone (a page in a browser cannot keep a secret). The bot's own routes (its memory per chat, the borrower's shared number) need the X-Bot-Key header, made from the bot token; without it 403. There is no list of every check and no list of every case.
 - A check is refused before any AI call when it is too big: photo 12 MB, voice note 2 MB, text 2,000 characters.
-- Known limits: an 8-digit code can in theory be guessed (no rate limit yet); no daily usage limit yet (P11); check ids are in order (chk_0042), so a check can be opened by guessing its id (it holds the offer's numbers and lender name, nothing personal); the close reason is not in the hash chain.
+- Usage limits (D62, api/core/limits.py): per person 10 new photo or voice checks a day and 3 a minute, 30 SMS checks a day; every web caller together 40 a day; 10 wrong case codes an hour; 10 new cases a day; 50 entries a day on one case. A person is a Telegram chat or, on the web, a network address (kept only scrambled). A repeated photo never counts.
+- Known limits: the limits are not a login. A web caller is known only by network address: people behind one shared address (an office, some mobile networks) share one count, and someone calling the server directly can fake the address, which is why the web has one shared daily total. check ids are in order (chk_0042), so a check can be opened by guessing its id (it holds the offer's numbers and lender name, nothing personal); the close reason is not in the hash chain.

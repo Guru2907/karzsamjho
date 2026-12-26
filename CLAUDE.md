@@ -70,6 +70,8 @@ web/                 React + Vite + Tailwind + shadcn/ui. PWA: /app (home)  /che
                               (too big -> 422 TOO_BIG with the Hindi "send again" line: photo 12 MB, voice 2 MB, text 2,000 characters, D61)
 - GET  /api/checks/{id}       -> CheckResult
 - (there is NO "list every check": GET /api/checks was removed in D61)
+- Usage limits (D62): any route may answer 429 {detail: {code: "LIMIT", text_hi}}; the bot and the app show text_hi as it is.
+  The bot sends X-Chat-Key (its scrambled chat key) with POST /api/checks and POST /api/cases so the count is per chat.
 - GET  /api/audio/{id}.mp3    -> MP3
 - POST /api/cases             {borrower_name, lender_name, check_id?, borrower_phone?, telegram_chat?} -> Case
                               (Case has id (random), code (8 digits, made once, D59), borrower_phone (masked XXXXXX 1234), source)
@@ -179,6 +181,7 @@ Do NOT use gemini-3.8-flash or Gemma (503 errors and 20 requests/day on the free
 - Strip ```json fences before json.loads. Validate the fields with Pydantic. Invalid JSON counts as a failure of that engine.
 - Cache by SHA-256 of the image bytes; a hit returns the stored result and audio.
 - The bot proves itself to the API with the X-Bot-Key header (config.Settings.bot_key, made from the bot token; no extra setting). Bot-only routes use `Depends(bot_only)` in api/main.py. The web app can hold no secret, so its routes stay open (D61).
+- Usage limits (D62) live in api/core/limits.py; the numbers are settings in config.py (LIMIT_* in .env); the counts are in the database through db.py. A new route that calls an AI or stores data must ask limits.py first. A repeated photo (cache hit) is never counted. If the counter fails, the request is allowed.
 - Never print, log or commit API keys. Keys come from .env via config.py. .env is in .gitignore.
 - Model names and timeouts come from .env/config.py, never hard-coded.
 - Synthetic data only. No real borrower data anywhere.

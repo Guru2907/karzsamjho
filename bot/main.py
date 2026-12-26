@@ -200,8 +200,9 @@ def card_text(result: dict) -> str:
 
 
 def no_card_text(r: httpx.Response, fallback_msg: str) -> str:
-    """Hindi message for an answer without a card. A 422 carries detail.text_hi."""
-    if r.status_code == 422:
+    """Hindi message for an answer without a card. A 422, or a 429 (a usage limit, D62), carries
+    detail.text_hi."""
+    if r.status_code in (422, 429):
         try:
             text_hi = r.json()["detail"]["text_hi"]
             if isinstance(text_hi, str) and text_hi.strip():
@@ -217,7 +218,7 @@ async def ask_api(update: Update, fallback_msg: str, **request) -> dict | None:
     await update.message.chat.send_action(ChatAction.TYPING)
     try:
         async with _http(API_TIMEOUT_S) as http:
-            r = await http.post(f"{settings.api_url}/api/checks", **request)
+            r = await http.post(f"{settings.api_url}/api/checks", headers=chat_headers(update), **request)
     except httpx.HTTPError:
         log.warning("API not reachable at %s", settings.api_url)
         await update.message.reply_text(MSG_SERVER_DOWN)
@@ -251,6 +252,13 @@ async def send_result(update: Update, result: dict) -> None:
                                          title="KarzSamjho", performer="KarzSamjho")
     except Exception as exc:  # network, Telegram: the card already went, so just log
         log.warning("audio not sent for %s: %s", result.get("id"), type(exc).__name__)
+
+
+def chat_headers(update) -> dict:
+    """Tells the API which chat is asking, so the usage limits count per chat (D62). The API trusts
+    it only together with the bot key that _http adds."""
+    key = chat_key(update)
+    return {"X-Chat-Key": key} if key else {}
 
 
 def chat_key(update) -> str | None:
@@ -420,9 +428,11 @@ async def _ensure_case(update: Update, context) -> str | None:
     if key:
         body["telegram_chat"] = key
     async with _http(API_TIMEOUT_S) as http:
-        r = await http.post(f"{settings.api_url}/api/cases", json=body)
+        r = await http.post(f"{settings.api_url}/api/cases", json=body, headers=chat_headers(update))
     if r.status_code != 200:
         log.warning("case not created: API answered %s", r.status_code)
+        if r.status_code == 429:                       # a usage limit: its own Hindi line (D62)
+            chat["_refused"] = no_card_text(r, MSG_ERROR)
         return None
     case = r.json()
     chat.update(case_id=case.get("id"), code=case.get("code"), has_phone=bool(case.get("borrower_phone")),
@@ -456,7 +466,7 @@ async def log_event(update: Update, context, text: str, when: datetime | None) -
         for attempt in (1, 2):                 # a case lost on a restart, or closed (D60), is made again once
             case_id = await _ensure_case(update, context)
             if not case_id:
-                await update.message.reply_text(MSG_ERROR)
+                await update.message.reply_text(context.chat_data.pop("_refused", MSG_ERROR))
                 return
             async with _http(API_TIMEOUT_S) as http:
                 r = await http.post(f"{settings.api_url}/api/cases/{case_id}/events", json=event)
@@ -469,7 +479,7 @@ async def log_event(update: Update, context, text: str, when: datetime | None) -
             break
         if r.status_code != 200:
             log.warning("event not logged: API answered %s", r.status_code)
-            await update.message.reply_text(MSG_ERROR)
+            await update.message.reply_text(no_card_text(r, MSG_ERROR) if r.status_code == 429 else MSG_ERROR)
             return
         rules = r.json().get("rules") or []
         saved = MSG_LOGGED.format(rules=rules_text(rules)) if rules else MSG_LOGGED_NONE

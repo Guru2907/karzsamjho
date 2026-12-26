@@ -40,7 +40,7 @@ A vision model reads the photo; plain Python checks the numbers and does the mat
 See docs/START_HERE.md for setup and docs/RUNBOOK.md for fixes.
 
 ## Results
-677 automated tests (no internet needed; CI on every pull request; the same suite also passes on Postgres). At the hackathon submission: 625.
+700 automated tests (no internet needed; CI on every pull request; the same suite also passes on Postgres). At the hackathon submission: 625.
 
 Measured on 14 Nov 2026 with the real AI services, on the 15-offer demo pack we made ourselves (10 images + 5 SMS, expected answers written by hand first):
 - Paced run (one photo every 25 s): 15 of 15 as expected, including 2 that must say "couldn't verify"; 0 wrong numbers shown as verified; median 2.3 s per check.

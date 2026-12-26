@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from api import main
-from api.core import config, fallback
+from api.core import config, extract, fallback
 from api.core.schemas import CheckResult
 
 ROW1 = {"is_loan_ad": True, "principal": "Rs 5000", "fees": "Rs 1200", "repay_total": "Rs 5000",
@@ -185,8 +185,8 @@ def test_get_list_and_stats(client, env, monkeypatch):
     text_reader(monkeypatch, SMS_REPLY)
     second = client.post("/api/checks", json={"text": SMS}).json()
     assert client.get(f"/api/checks/{first['id']}").json() == first
-    assert [c["id"] for c in client.get("/api/checks?limit=20").json()] == [second["id"], first["id"]]
-    assert len(client.get("/api/checks?limit=1").json()) == 1
+    assert client.get(f"/api/checks/{second['id']}").json() == second
+    assert client.get("/api/checks?limit=20").status_code == 405         # no "list every check" (D61)
     assert client.get("/api/checks/chk_9999").status_code == 404
     stats = client.get("/api/stats").json()
     assert stats["checks"] == 2 and stats["extra_rupees_flagged"] == 1200 + 1100
@@ -359,3 +359,47 @@ def test_ids_continue_after_a_restart(env, tmp_path):
     (tmp_path / "audio").mkdir(exist_ok=True)
     (tmp_path / "audio" / "chk_0057.mp3").write_bytes(b"x")
     assert main._first_free_id() == 58                      # never reuses an id that has an MP3
+
+
+# ---------------------------------------------------------------- size caps: refused before any AI call (D61)
+def small_caps(monkeypatch, **caps):
+    import dataclasses
+    from api.core import config
+
+    def must_not_read(*args, **kwargs):
+        raise AssertionError("an oversized check must never reach a reader")
+    monkeypatch.setattr(config, "settings", dataclasses.replace(config.settings, **caps))
+    for reader in ("extract_from_image", "extract_from_voice", "extract_from_text"):
+        monkeypatch.setattr(extract, reader, must_not_read)
+
+
+@pytest.mark.parametrize("size", [101, 200_000])          # just over the cap; and far over (refused unread)
+def test_photo_over_the_cap_is_refused_in_hindi(client, env, monkeypatch, size):
+    small_caps(monkeypatch, max_check_image_bytes=100)
+    r = post_photo(client, b"\xff\xd8" + b"x" * (size - 2))
+    assert r.status_code == 422
+    assert r.json()["detail"] == {"code": "TOO_BIG", "text_hi": extract.MSG_BAD_PHOTO}
+
+
+def test_photo_at_the_cap_is_still_read(client, env, monkeypatch):
+    import dataclasses
+    from api.core import config
+    monkeypatch.setattr(config, "settings", dataclasses.replace(config.settings, max_check_image_bytes=100))
+    photo_reader(monkeypatch, ROW1)
+    assert post_photo(client, b"\xff\xd8" + b"x" * 98).status_code == 200
+
+
+def test_voice_note_over_the_cap_is_refused_in_hindi(client, env, monkeypatch):
+    small_caps(monkeypatch, max_check_audio_bytes=100)
+    r = client.post("/api/checks", files={"audio": ("voice.ogg", b"O" * 101, "audio/ogg")}, data={"lang": "hi"})
+    assert r.status_code == 422
+    assert r.json()["detail"] == {"code": "TOO_BIG", "text_hi": extract.MSG_BAD_VOICE}
+
+
+def test_text_over_the_cap_is_refused_in_hindi_json_and_form(client, env, monkeypatch):
+    small_caps(monkeypatch, max_check_text_chars=50)
+    long_sms = "Loan Rs 5000 " * 5
+    for r in (client.post("/api/checks", json={"text": long_sms}),
+              client.post("/api/checks", data={"text": long_sms})):
+        assert r.status_code == 422
+        assert r.json()["detail"] == {"code": "TOO_BIG", "text_hi": extract.MSG_BAD_TEXT}

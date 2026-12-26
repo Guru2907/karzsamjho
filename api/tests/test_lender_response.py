@@ -55,8 +55,8 @@ def test_nbfc_reaches_the_api_answer(api, monkeypatch):
     lender_says(monkeypatch, match="FOUND", score=100.0, closest="Kreditbee (EXAMPLE LIMITED)", nbfc=NBFC)
     body = api.post("/api/checks", json={"text": SMS}).json()
     assert body["lender"]["nbfc"] == NBFC and body["lender"]["warning"] is None
-    listed = api.get("/api/checks?limit=5").json()
-    assert listed[0]["lender"]["nbfc"] == NBFC
+    again = api.get(f"/api/checks/{body['id']}").json()
+    assert again["lender"]["nbfc"] == NBFC
 
 
 def test_no_extras_stay_null(api, monkeypatch):

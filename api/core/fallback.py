@@ -282,6 +282,7 @@ def transcribe(audio_bytes: bytes, lang: str = "hi") -> tuple[str, str, float]:
 # ---------------------------------------------------------------- health pings (A5)
 PING_TIMEOUT_S = 4.0
 PING_CACHE_S = 60.0
+PING_FRESH_MIN_S = 10.0       # ?fresh=true re-checks at most this often, whoever asks (D61)
 _ping_cache: dict = {"at": 0.0, "result": None}
 
 
@@ -320,7 +321,8 @@ def ping(force: bool = False) -> dict:
     loan read, so no quota is spent. Run in parallel; cached for PING_CACHE_S seconds.
     -> {"groq": {"up": True, "seconds": 0.4}, "gemini": {...}, "edge-tts": {...}}"""
     now = time.monotonic()
-    if not force and _ping_cache["result"] is not None and now - _ping_cache["at"] < PING_CACHE_S:
+    keep_s = PING_FRESH_MIN_S if force else PING_CACHE_S
+    if _ping_cache["result"] is not None and now - _ping_cache["at"] < keep_s:
         return _ping_cache["result"]
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=len(_PINGS)) as pool:

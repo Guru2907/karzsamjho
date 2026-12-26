@@ -12,6 +12,22 @@ def client():
 
 
 @pytest.fixture(autouse=True)
+def test_bot_token(monkeypatch):
+    """A made-up bot token for every test, so the bot key (D61) is the same on a laptop with a real
+    .env and on CI with none. A test that wants no token sets its own."""
+    import dataclasses
+    from api.core import config
+    monkeypatch.setattr(config, "settings", dataclasses.replace(config.settings, telegram_bot_token="test-bot-token"))
+
+
+@pytest.fixture
+def bot():
+    """Headers that make a call count as our Telegram bot (X-Bot-Key, D61)."""
+    from api.core import config
+    return {"X-Bot-Key": config.settings.bot_key}
+
+
+@pytest.fixture(autouse=True)
 def offline_gemini_backups(monkeypatch):
     """B11: read_text and transcribe fall back to Gemini. In tests those backups are offline
     stand-ins that fail, so a test never reaches the internet; a test that wants Gemini to

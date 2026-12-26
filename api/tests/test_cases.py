@@ -150,29 +150,60 @@ def test_codes_are_unique_and_never_change(client):
     assert client.get(f"/api/cases/{one['id']}").json()["code"] == one["code"]
 
 
-def test_phone_is_stored_masked_only(client):
+def test_phone_is_stored_masked_only(client, bot):
     case = client.post("/api/cases", json={"borrower_name": "Raju", "lender_name": "QuickCash",
                                            "borrower_phone": "+91 98765 43210"}).json()
     assert case["borrower_phone"] == "XXXXXX 3210"
-    later = client.put(f"/api/cases/{new_case(client)['id']}/phone", json={"borrower_phone": "9123456789"})
+    later = client.put(f"/api/cases/{new_case(client)['id']}/phone", json={"borrower_phone": "9123456789"}, headers=bot)
     assert later.status_code == 200 and later.json()["borrower_phone"] == "XXXXXX 6789"
-    assert client.put("/api/cases/case_nope/phone", json={"borrower_phone": "9123456789"}).status_code == 404
-    assert client.put(f"/api/cases/{case['id']}/phone", json={"borrower_phone": "12"}).status_code == 422
+    assert client.put("/api/cases/case_nope/phone", json={"borrower_phone": "9123456789"}, headers=bot).status_code == 404
+    assert client.put(f"/api/cases/{case['id']}/phone", json={"borrower_phone": "12"}, headers=bot).status_code == 422
 
 
-def test_bot_memory_for_a_chat(client):
+def test_bot_memory_for_a_chat(client, bot):
     """D59: the bot's /bhasha language and the chat's case live in the database, by a scrambled key."""
     key = "ab" * 20
-    assert client.get(f"/api/telegram/{key}").json() == {"lang": None, "case_id": None, "code": None,
+    assert client.get(f"/api/telegram/{key}", headers=bot).json() == {"lang": None, "case_id": None, "code": None,
                                                          "has_phone": False, "closed": False}
     case = client.post("/api/cases", json={"borrower_name": "Raju", "lender_name": "QuickCash",
                                            "telegram_chat": key}).json()
     assert case["source"] == "telegram" and "telegram_chat" not in case          # the key is never shown
-    assert client.put(f"/api/telegram/{key}", json={"lang": "bn"}).status_code == 200
-    state = client.get(f"/api/telegram/{key}").json()
+    assert client.put(f"/api/telegram/{key}", json={"lang": "bn"}, headers=bot).status_code == 200
+    state = client.get(f"/api/telegram/{key}", headers=bot).json()
     assert state == {"lang": "bn", "case_id": case["id"], "code": case["code"], "has_phone": False, "closed": False}
-    assert client.get("/api/telegram/not-a-key").status_code == 404
-    assert client.put(f"/api/telegram/{key}", json={"lang": "xx"}).status_code == 422
+    assert client.get("/api/telegram/not-a-key", headers=bot).status_code == 404
+    assert client.put(f"/api/telegram/{key}", json={"lang": "xx"}, headers=bot).status_code == 422
+
+
+# ---------------------------------------------------------------- bot-only routes are closed to everyone else (D61)
+def test_bot_only_routes_refuse_a_call_without_the_bot_key(client, bot):
+    key = "cd" * 20
+    case = client.post("/api/cases", json={"borrower_name": "Raju", "lender_name": "QuickCash",
+                                           "telegram_chat": key}).json()
+    for headers in ({}, {"X-Bot-Key": "wrong"}, {"X-Bot-Key": ""}):
+        assert client.get(f"/api/telegram/{key}", headers=headers).status_code == 403
+        assert client.put(f"/api/telegram/{key}", json={"lang": "bn"}, headers=headers).status_code == 403
+        assert client.put(f"/api/cases/{case['id']}/phone", json={"borrower_phone": "9123456789"},
+                          headers=headers).status_code == 403
+    state = client.get(f"/api/telegram/{key}", headers=bot).json()
+    assert state["lang"] is None and state["has_phone"] is False        # the refused calls changed nothing
+
+
+def test_bot_only_routes_stay_closed_when_the_server_has_no_bot_token(client, monkeypatch):
+    """No token -> no bot key. An empty X-Bot-Key must not open the door."""
+    import dataclasses
+    from api.core import config
+    monkeypatch.setattr(config, "settings", dataclasses.replace(config.settings, telegram_bot_token=""))
+    assert config.settings.bot_key == ""
+    assert client.get("/api/telegram/" + "ab" * 20, headers={"X-Bot-Key": ""}).status_code == 403
+
+
+def test_bot_key_is_not_the_token_and_the_app_can_still_open_a_case(client):
+    from api.core import config
+    assert config.settings.bot_key and "test-bot-token" not in config.settings.bot_key
+    case = new_case(client)                                              # the helper app sends no key
+    assert client.get(f"/api/cases/{case['id']}").status_code == 200
+    assert client.get(f"/api/cases/code/{case['code']}").status_code == 200
 
 
 # ---------------------------------------------------------------- the evidence PDF route (F3 wired)

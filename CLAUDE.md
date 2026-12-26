@@ -67,8 +67,9 @@ web/                 React + Vite + Tailwind + shadcn/ui. PWA: /app (home)  /che
 
 ## API contract (do NOT change without the whole team agreeing)
 - POST /api/checks            form field `image`, or JSON {text}; plus lang, source -> CheckResult
+                              (too big -> 422 TOO_BIG with the Hindi "send again" line: photo 12 MB, voice 2 MB, text 2,000 characters, D61)
 - GET  /api/checks/{id}       -> CheckResult
-- GET  /api/checks?limit=20   -> [CheckResult]
+- (there is NO "list every check": GET /api/checks was removed in D61)
 - GET  /api/audio/{id}.mp3    -> MP3
 - POST /api/cases             {borrower_name, lender_name, check_id?, borrower_phone?, telegram_chat?} -> Case
                               (Case has id (random), code (8 digits, made once, D59), borrower_phone (masked XXXXXX 1234), source)
@@ -78,12 +79,12 @@ web/                 React + Vite + Tailwind + shadcn/ui. PWA: /app (home)  /che
 - POST /api/cases/{id}/close  {reason, note?} -> Case (closed for good, no reopen; Case gets closed_at, close_reason, close_note, D60)
 - GET  /api/cases/code/{code} -> Case (the helper types the borrower's code; there is NO "list every case", D59)
 - GET  /api/cases/{id}        -> Case with events and day counter
-- PUT  /api/cases/{id}/phone  {borrower_phone} -> Case (stored masked)
-- GET|PUT /api/telegram/{chat_key} -> {lang, case_id, code, has_phone} (the bot's memory per chat, scrambled key, D59)
+- PUT  /api/cases/{id}/phone  {borrower_phone} -> Case (stored masked; bot only: needs the X-Bot-Key header, else 403, D61)
+- GET|PUT /api/telegram/{chat_key} -> {lang, case_id, code, has_phone} (the bot's memory per chat, scrambled key, D59; bot only: X-Bot-Key, else 403, D61)
 - GET  /api/cases/{id}/evidence.pdf
 - GET  /api/cases/{id}/verify -> {ok: true|false}
 - GET  /api/stats             -> {checks, median_seconds, extra_rupees_flagged}
-- GET  /api/health            -> which engines are reachable
+- GET  /api/health            -> which engines are reachable (`?fresh=true` re-checks at most once in 10 s, D61)
 
 CheckResult:
 ```json
@@ -177,6 +178,7 @@ Do NOT use gemini-3.8-flash or Gemma (503 errors and 20 requests/day on the free
 - Cache first: a repeated photo (same SHA-256) must never call any AI service.
 - Strip ```json fences before json.loads. Validate the fields with Pydantic. Invalid JSON counts as a failure of that engine.
 - Cache by SHA-256 of the image bytes; a hit returns the stored result and audio.
+- The bot proves itself to the API with the X-Bot-Key header (config.Settings.bot_key, made from the bot token; no extra setting). Bot-only routes use `Depends(bot_only)` in api/main.py. The web app can hold no secret, so its routes stay open (D61).
 - Never print, log or commit API keys. Keys come from .env via config.py. .env is in .gitignore.
 - Model names and timeouts come from .env/config.py, never hard-coded.
 - Synthetic data only. No real borrower data anywhere.

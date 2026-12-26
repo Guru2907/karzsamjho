@@ -4,6 +4,12 @@ Work after the hackathon goes under [Unreleased]. The hackathon build is the tag
 
 ## [Unreleased]
 
+### Security (D61)
+- No login is added. Instead the doors only the Telegram bot needs are locked: the bot's memory per chat (`/api/telegram/...`) and the route that stores a borrower's masked number now need the bot's own key; anyone else gets 403.
+- Removed `GET /api/checks` (the list of every check). Nothing used it, and it showed every check to anyone. One check can still be opened by its id.
+- A check that is too big is refused before any AI is called: photo over 12 MB, voice note over 2 MB, text over 2,000 characters. The person sees the usual Hindi "send again" line.
+- `/api/health?fresh=true` re-checks the engines at most once in 10 seconds, however often it is called.
+
 ### Docs
 - Docs brought up to date after D60: ARCHITECTURE (hosting, the three doors, case codes, photos, PDF parts, closing, all tables, privacy), README (who uses what, 667 tests), CLAUDE.md (post-hackathon rules, lender match as coded: whole name, 92 / 80), AGENTS, RUNBOOK (bot on Render), TESTING (Postgres run), START_HERE, PROGRESS status, TASKS (post-hackathon section). PLAN and PREP are marked as history.
 

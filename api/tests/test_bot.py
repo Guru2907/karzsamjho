@@ -709,3 +709,19 @@ def test_helper_on_a_closed_case_says_so(monkeypatch):
     open_update = log_update(forwarded=False)
     asyncio.run(bot.helper_command(open_update, SimpleNamespace(chat_data={"case_id": "c", "code": "48217730"})))
     assert "band ho chuka" not in open_update.message.sent[0][1]
+
+
+# ---------------------------------------------------------------- the bot shows its key to the API (D61)
+def test_every_api_call_carries_the_bot_key(monkeypatch):
+    import dataclasses
+    with_token = dataclasses.replace(bot.settings, telegram_bot_token="123:made-up-token")
+    monkeypatch.setattr(bot, "settings", with_token)
+    client = bot._http(5)
+    assert client.headers["X-Bot-Key"] == with_token.bot_key
+    assert "made-up-token" not in client.headers["X-Bot-Key"]            # the token itself never travels
+
+
+def test_no_token_means_no_bot_key_header(monkeypatch):
+    import dataclasses
+    monkeypatch.setattr(bot, "settings", dataclasses.replace(bot.settings, telegram_bot_token=""))
+    assert "X-Bot-Key" not in bot._http(5).headers

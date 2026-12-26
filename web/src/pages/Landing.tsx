@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { GetTheApp } from '@/site/AppQr'
 import { BigNumbers, CallToAction, Catches, LiveStats, ScamWall } from '@/site/Sections'
 import { Story } from '@/site/Story'
+import { TryTelegram } from '@/site/TryTelegram'
 import { Reveal, WordReveal } from '@/site/motion'
 
 // Public website, Home (tasks H1 to H3 and H7, D47). Desktop first.
@@ -55,6 +56,7 @@ function Hero() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4 lg:justify-end">
               <GetTheApp className="h-14 px-8 text-base" />
+              <TryTelegram className="h-14 px-6 text-base" />
             </div>
           </Reveal>
         </div>

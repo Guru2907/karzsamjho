@@ -188,6 +188,7 @@ Do NOT use gemini-3.8-flash or Gemma (503 errors and 20 requests/day on the free
 - The user never sees an error code: use the Hindi fallback messages ("Photo saaf nahi hai, dobara bhejo").
 - The PWA is phone only (D63): `AppLayout` in web/src/App.tsx draws the app only when `useIsPhone()` (web/src/lib/useIsPhone.ts: finger = phone, mouse = laptop) says so; a laptop gets web/src/components/PhoneOnly.tsx. To work on the app on a laptop use Chrome's phone view (F12, then the phone icon). It is a sign on the door, not a lock: the server's limits (D62) are the protection.
 - UI (the PWA: /app, /check, /cases): shadcn/ui + lucide-react only. Raju-friendly sizes: buttons >= 56 px, numbers 36-48 px, colour + icon together, no animation libraries. The Raju card is ONE component reused everywhere.
+- The website's "Try it on Telegram" button (web/src/site/TryTelegram.tsx, address in web/src/lib/bot.ts) opens the bot with `?start=demo` (`demo()` in bot/main.py, D64). If the sample ad or its numbers change, change the English lines there too (a test checks them against demo_pack.json).
 - UI (the public website: /, /how, /partners, 404; D47): may use the `motion` library. Swiss / minimal: one accent colour, one corner radius, hairlines, lucide icons, no emoji, no gradients, no glow; respects prefers-reduced-motion. It has its own layout and is never linked from the PWA.
 - Colours (D47): cream + near-black + burnt orange, as tokens in web/src/index.css. Use the tokens (bg-background, text-foreground, bg-primary...), never hard-coded colours.
 

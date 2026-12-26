@@ -1,6 +1,7 @@
 import { ArrowUpRight, FileText, Headphones, Landmark, Languages, Store, Users } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { GetTheApp } from '@/site/AppQr'
+import { TryTelegram } from '@/site/TryTelegram'
 import { PageHero, Section } from '@/site/Page'
 import { HoverRows, ScrollText, ScrollTimeline, type HoverRow, type TimelineItem } from '@/site/fx'
 import { Reveal } from '@/site/motion'
@@ -111,6 +112,7 @@ export default function Partners() {
           </Reveal>
           <div className="mt-12 flex flex-wrap items-center gap-4">
             <GetTheApp />
+            <TryTelegram />
             <a
               href="https://github.com/Guru2907/karzsamjho"
               target="_blank"

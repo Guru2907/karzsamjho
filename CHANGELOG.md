@@ -4,6 +4,11 @@ Work after the hackathon goes under [Unreleased]. The hackathon build is the tag
 
 ## [Unreleased]
 
+### Added (D64: try the Telegram bot from the website)
+- A "Try it on Telegram" button on the website (home page top and bottom, /how, /partners). On a phone it opens the bot; on a laptop it shows a QR and a link, because Telegram also works on computers. Before this the website talked about the bot but never linked to it.
+- A one-tap demo in the bot (`/start demo`, what the button opens): two English lines, a sample loan ad, the real card and Hindi voice, then what they mean in English. The normal `/start` is unchanged. After the first time the sample is answered from the cache, so demos use no AI quota.
+- `scripts/set_bot_profile.py`: shows, and with `--apply` sets, the bot's about line, description and picture. `scripts/make_bot_qr.py` makes the QR.
+
 ### Changed (D63: the helper app is for the phone only)
 - On a laptop or desktop, `/app`, `/check` and `/cases` now show one screen, "The helper app works on your phone", with the QR to scan. The app itself is not drawn there. Phones and tablets get the app as before. Making a laptop window narrow changes nothing: the rule is finger or mouse, not width.
 

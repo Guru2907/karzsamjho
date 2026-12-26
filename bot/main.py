@@ -26,6 +26,7 @@ import hmac
 import html
 import logging
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 from telegram import (InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup,
@@ -56,6 +57,17 @@ MSG_START = ("Namaste! Loan ke offer ki photo bhejo, SMS yahan chipkao, ya bolka
              "Awaaz Bangla ya Marathi mein chahiye? /bhasha dabao.\n\n"
              "Koi dhamki de raha hai? Woh message yahan forward karo, main darj kar lunga. "
              "Apne helper ko dikhane ke liye /helper bhejo.")
+# The one-tap demo for a website visitor (D64): t.me/<bot>?start=demo. English, because the visitor may
+# not follow Hinglish; the card and the voice are the real ones Raju gets.
+DEMO_START = "demo"
+DEMO_OFFER = Path(__file__).resolve().parents[1] / "api" / "data" / "offers" / "demo" / "02.png"
+MSG_DEMO_INTRO = ("Welcome! KarzSamjho helps people in India who cannot read loan terms.\n"
+                  "Here is a sample loan ad (made up). In a moment you get what a borrower gets: "
+                  "a simple card, then the same thing spoken in Hindi.")
+MSG_DEMO_AD = "The ad says: loan ₹5,000, fee ₹1,200 taken first, repay ₹5,000 in 7 days."
+MSG_DEMO_END = ("In English: you get ₹3,800 in hand and repay ₹5,000 in 7 days, so you pay ₹1,200 extra.\n\n"
+                "Now try your own: send a photo of a loan offer, or paste a loan SMS. "
+                "For the normal Hindi welcome, send /start.")
 MSG_BAD_VOICE = "Awaaz saaf nahi aayi. Dobara bolo, ya photo bhejo."
 MSG_VOICE_TOO_LONG = "Awaaz 1 minute se lambi hai. Chhota bolo: sirf loan ki rakam, din aur kitna lautana hai."
 MSG_SERVER_DOWN = "Server abhi band hai, thodi der mein try karo."
@@ -302,7 +314,25 @@ def chat_lang(context: ContextTypes.DEFAULT_TYPE | None) -> str:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if (getattr(context, "args", None) or [])[:1] == [DEMO_START]:
+        await demo(update, context)
+        return
     await update.message.reply_text(MSG_START)
+
+
+async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """The website's "Try it on Telegram" button (D64): a synthetic ad goes through the REAL check. The
+    first time an AI reads it; after that it is a repeated photo (cache), so a demo costs no quota.
+    Not remembered as this chat's last check: a later harassment case must not name the sample lender."""
+    await load_chat(update, context)
+    image = DEMO_OFFER.read_bytes()
+    await update.message.reply_text(MSG_DEMO_INTRO)
+    await update.message.reply_photo(photo=image, caption=MSG_DEMO_AD)
+    result = await ask_api(update, MSG_BAD_PHOTO, files={"image": (DEMO_OFFER.name, image, "image/png")},
+                           data={"lang": chat_lang(context), "source": "telegram-demo"})
+    if result:
+        await send_result(update, result)
+        await update.message.reply_text(MSG_DEMO_END)
 
 
 async def bhasha(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

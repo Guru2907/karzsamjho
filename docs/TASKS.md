@@ -619,3 +619,4 @@ After 5:00 AM (D46): bug fixes, wording and rehearsal only. No new features.
 | P10 | Lock the bot-only routes (X-Bot-Key), remove the list of every check, size caps on a check, health re-check floor | review | D61, this PR |
 | P11 | Daily usage limits per Telegram chat and per phone; limit on wrong case codes (P7) | review | D62, this PR |
 | P12 | The helper app works on phones only (a laptop sees the QR) | review | D63, this PR |
+| P13 | "Try it on Telegram" on the website, one-tap demo in the bot, bot profile script | review | D64, this PR |

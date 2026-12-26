@@ -13,6 +13,7 @@ Hackathon version: see tag `colossus-submission` (COLOSSUS 3.0, 13-14 Nov 2026).
 ## Try it
 - Website and helper app: https://karzsamjho.vercel.app (the helper app's home is at `/app`; it can be installed from there. On a laptop the website and the app's own addresses show a QR for the phone: the helper app is for phones)
 - API health: https://karzsamjho-api.onrender.com/api/health (free tier: the first call after a pause can take up to a minute)
+- **One-tap demo in Telegram: https://t.me/karzsamjho_demo_bot?start=demo** Tap Start: you get a sample loan ad, the card, the Hindi voice and what it means in English
 - Telegram bot: https://t.me/karzsamjho_demo_bot (runs on Render next to the API; the first message after a pause can take up to a minute)
 
 ## What it does
@@ -40,7 +41,7 @@ A vision model reads the photo; plain Python checks the numbers and does the mat
 See docs/START_HERE.md for setup and docs/RUNBOOK.md for fixes.
 
 ## Results
-700 automated tests (no internet needed; CI on every pull request; the same suite also passes on Postgres). At the hackathon submission: 625.
+704 automated tests (no internet needed; CI on every pull request; the same suite also passes on Postgres). At the hackathon submission: 625.
 
 Measured on 14 Nov 2026 with the real AI services, on the 15-offer demo pack we made ourselves (10 images + 5 SMS, expected answers written by hand first):
 - Paced run (one photo every 25 s): 15 of 15 as expected, including 2 that must say "couldn't verify"; 0 wrong numbers shown as verified; median 2.3 s per check.

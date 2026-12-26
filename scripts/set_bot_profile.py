@@ -30,11 +30,11 @@ DESCRIPTION = ("Loan ka offer samajh nahi aata? Uski photo ya SMS yahan bhejo, y
                "Hindi, Bangla ya Marathi awaaz mein.\n"
                "Koi dhamki de raha hai? Woh message forward karo, main darj kar lunga.\n\n"
                "English: send a photo of a loan offer and hear its real cost in simple words.")
-PICTURE = ROOT / "web" / "public" / "icons" / "icon-512.png"
+PICTURE = ROOT / "docs" / "media" / "bot-picture.png"      # rupee + sound waves: the loan, spoken
 
 
 def picture_jpg() -> bytes:
-    """Telegram takes a JPG profile picture; the app icon is a PNG."""
+    """Telegram takes a JPG profile picture; ours is a PNG."""
     out = io.BytesIO()
     Image.open(PICTURE).convert("RGB").save(out, "JPEG", quality=95)
     return out.getvalue()

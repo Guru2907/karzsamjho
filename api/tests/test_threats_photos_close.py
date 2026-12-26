@@ -224,8 +224,8 @@ def test_bad_reason_and_missing_case(client):
     assert client.post("/api/cases/case_nope/close", json={"reason": "resolved"}).status_code == 404
 
 
-def test_bot_memory_says_closed(client):
+def test_bot_memory_says_closed(client, bot):
     key = "ef" * 20
     case = client.post("/api/cases", json={"borrower_name": "Raju", "lender_name": "Q", "telegram_chat": key}).json()
     client.post(f"/api/cases/{case['id']}/close", json={"reason": "resolved"})
-    assert client.get(f"/api/telegram/{key}").json()["closed"] is True
+    assert client.get(f"/api/telegram/{key}", headers=bot).json()["closed"] is True

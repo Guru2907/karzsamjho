@@ -114,8 +114,10 @@ VERDICT_LINE = {
 
 
 def _http(timeout: float) -> httpx.AsyncClient:
-    """One place that makes HTTP clients (the API is on our own laptop)."""
-    return httpx.AsyncClient(timeout=timeout)
+    """One place that makes HTTP clients for our own API. Every call carries X-Bot-Key (made from the
+    bot token, config.Settings.bot_key), so the API knows it is the bot: its bot-only routes open (D61)."""
+    key = settings.bot_key
+    return httpx.AsyncClient(timeout=timeout, headers={"X-Bot-Key": key} if key else None)
 
 
 def indian_digits(value: float) -> str:

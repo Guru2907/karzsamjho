@@ -62,8 +62,13 @@ def test_pings_are_cached_and_fresh_rechecks(client, keys, monkeypatch):
     monkeypatch.setattr(fallback, "_ping_groq", lambda: calls.append(1))
     client.get("/api/health"); client.get("/api/health")
     assert len(calls) == 1                                   # second call used the 60 s cache
+    client.get("/api/health?fresh=true"); client.get("/api/health?fresh=true")
+    assert len(calls) == 1                                   # D61: fresh, but asked again within 10 s
+    monkeypatch.setitem(fallback._ping_cache, "at", fallback._ping_cache["at"] - fallback.PING_FRESH_MIN_S - 1)
+    client.get("/api/health")
+    assert len(calls) == 1                                   # 11 s old: a normal call still uses the cache
     client.get("/api/health?fresh=true")
-    assert len(calls) == 2
+    assert len(calls) == 2                                   # and fresh re-checks
 
 
 def test_health_never_shows_key_values(client, keys):

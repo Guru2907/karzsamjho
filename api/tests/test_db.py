@@ -114,7 +114,7 @@ def test_check_survives_an_api_restart(client, api_env, monkeypatch):
     monkeypatch.setattr(main, "_ids", None)               # the counter starts again too
     again = client.get(f"/api/checks/{first['id']}")
     assert again.status_code == 200 and again.json()["numbers"] == first["numbers"]
-    assert [c["id"] for c in client.get("/api/checks").json()] == [first["id"]]
+    assert [c["id"] for c in db.list_checks()] == [first["id"]]
     second = client.post("/api/checks", json={"text": sms}).json()
     assert int(second["id"][4:]) == int(first["id"][4:]) + 1      # id never reused after a restart
     stats = client.get("/api/stats").json()

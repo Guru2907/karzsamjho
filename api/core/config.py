@@ -3,6 +3,8 @@
 Rules: model names, timeouts and thresholds live here, never hard-coded elsewhere.
 Never print or log the key values.
 """
+import hashlib
+import hmac
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -74,6 +76,19 @@ class Settings:
     h1_earliest_hour: int = 8            # contact before 08:00 breaks H1
     h1_latest_hour: int = 19             # contact after 19:00 breaks H1
     h6_calls_per_day: int = 5            # our threshold; label it as ours
+    # D61: the biggest photo, voice note and text one check may carry. Bigger is refused before any AI call.
+    max_check_image_bytes: int = 12 * 1024 * 1024   # the app sends the camera file as it is
+    max_check_audio_bytes: int = 2 * 1024 * 1024    # a 60 s Telegram voice note is about 0.3 MB
+    max_check_text_chars: int = 2000                # an SMS offer is short
+
+    @property
+    def bot_key(self) -> str:
+        """What the bot sends as X-Bot-Key so the API knows a call is from our bot (D61). Made from the
+        bot token, which the bot and the API both have, so there is no extra setting. "" without a token:
+        the bot-only routes then stay closed. A secret: never print or log it."""
+        if not self.telegram_bot_token:
+            return ""
+        return hmac.new(self.telegram_bot_token.encode(), b"bot-api", hashlib.sha256).hexdigest()
 
     def tts_voice(self, lang: str) -> str:
         """The edge-tts voice for a language: "hi" (default), "bn" or "mr" (D7). Anything else -> Hindi."""

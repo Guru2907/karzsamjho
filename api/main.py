@@ -8,6 +8,7 @@ the NBFC list and the cancelled-registration warning (C1, C3).
 Run:  uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 """
 import hashlib
+import hmac
 import secrets
 import itertools
 import json
@@ -20,7 +21,7 @@ import statistics
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
@@ -132,6 +133,20 @@ def _no_card(code: str, text_hi: str) -> HTTPException:
     return HTTPException(422, {"code": code, "text_hi": text_hi})
 
 
+def is_bot(request: Request) -> bool:
+    """Is this call from our own Telegram bot? It sends X-Bot-Key (config.Settings.bot_key, D61)."""
+    key = config.settings.bot_key
+    sent = request.headers.get("x-bot-key", "")
+    return bool(key) and hmac.compare_digest(sent.encode(), key.encode())
+
+
+def bot_only(request: Request) -> None:
+    """Routes only the bot needs (its memory per chat, the borrower's shared number) are closed to
+    everyone else (D61). A page in a browser cannot hold a secret; the bot is a server, so it can."""
+    if not is_bot(request):
+        raise HTTPException(403, "Only the KarzSamjho bot can use this.")
+
+
 async def run_check(image: bytes | None = None, text: str | None = None,
                     audio: bytes | None = None, lang: str = "hi", source: str = "api") -> dict:
     """One check, start to finish. The AI only reads; every number below is plain Python.
@@ -222,10 +237,22 @@ async def run_check(image: bytes | None = None, text: str | None = None,
     return result
 
 
+def _short_text(value) -> str:
+    """The pasted offer as text. Longer than an SMS offer can be (config, D61): refused, no AI call."""
+    text = str(value)
+    if len(text) > config.settings.max_check_text_chars:
+        raise _no_card("TOO_BIG", extract.MSG_BAD_TEXT)
+    return text
+
+
 @app.post("/api/checks", response_model=CheckResult)
 async def create_check(request: Request):
     """Form field `image` (a photo), `audio` (a voice note) or `text`, or JSON {text}; plus lang, source."""
     content_type = request.headers.get("content-type", "")
+    s = config.settings
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > s.max_check_image_bytes + 64 * 1024:   # + room for the form itself
+        raise _no_card("TOO_BIG", extract.MSG_BAD_PHOTO)                              # refused before it is read
     if content_type.startswith(("multipart/form-data", "application/x-www-form-urlencoded")):
         form = await request.form()
         lang = _lang(form.get("lang"))
@@ -235,30 +262,30 @@ async def create_check(request: Request):
             image = await upload.read()
             if not image:
                 raise _no_card("UNREADABLE", extract.MSG_BAD_PHOTO)
+            if len(image) > s.max_check_image_bytes:
+                raise _no_card("TOO_BIG", extract.MSG_BAD_PHOTO)
             return await run_check(image=image, lang=lang, source=source)
         voice = form.get("audio")                     # a Telegram voice note, OGG (D6, D33)
         if voice is not None and hasattr(voice, "read"):
             audio = await voice.read()
             if not audio:
                 raise _no_card("UNREADABLE", extract.MSG_BAD_VOICE)
+            if len(audio) > s.max_check_audio_bytes:
+                raise _no_card("TOO_BIG", extract.MSG_BAD_VOICE)
             return await run_check(audio=audio, lang=lang, source=source)
         if form.get("text"):
-            return await run_check(text=str(form["text"]), lang=lang, source=source)
+            return await run_check(text=_short_text(form["text"]), lang=lang, source=source)
         raise HTTPException(422, "Send a form field named 'image', 'audio' or 'text'.")
     if content_type.startswith("application/json"):
         body = await request.json()
         if not isinstance(body, dict) or not body.get("text"):
             raise HTTPException(422, "Send JSON like {\"text\": \"...\"}.")
-        return await run_check(text=str(body["text"]), lang=_lang(body.get("lang")),
+        return await run_check(text=_short_text(body["text"]), lang=_lang(body.get("lang")),
                                source=str(body.get("source") or "api")[:20])
     raise HTTPException(415, "Send multipart form data (image) or JSON (text).")
 
 
-@app.get("/api/checks", response_model=list[CheckResult])
-def list_checks(limit: int = 20):
-    return db.list_checks(limit)
-
-
+# There is no "list every check" (removed in D61): nothing used it, and it showed every check to anyone.
 @app.get("/api/checks/{check_id}", response_model=CheckResult)
 def get_check(check_id: str):
     result = CHECKS.get(check_id) or db.get_check(check_id)
@@ -361,7 +388,7 @@ def get_case_by_code(code: str):
     return _with_day(case)
 
 
-@app.put("/api/cases/{case_id}/phone", response_model=Case)
+@app.put("/api/cases/{case_id}/phone", response_model=Case, dependencies=[Depends(bot_only)])
 def set_case_phone(case_id: str, body: PhoneIn):
     """The borrower shared his number (Telegram's own button): stored masked, last 4 digits only."""
     masked = evidence.mask_phone(body.borrower_phone)
@@ -376,7 +403,7 @@ _CHAT_KEY = re.compile(r"^[0-9a-f]{32,64}$")
 _LANGS = {"hi", "bn", "mr"}
 
 
-@app.get("/api/telegram/{chat_key}", response_model=ChatState)
+@app.get("/api/telegram/{chat_key}", response_model=ChatState, dependencies=[Depends(bot_only)])
 def get_chat(chat_key: str):
     """What the bot remembers about a chat (its /bhasha language and its case), so a bot restart
     forgets nothing (D59). chat_key is a scrambled form of the chat, made by the bot with a secret."""
@@ -387,7 +414,7 @@ def get_chat(chat_key: str):
             "has_phone": bool(case and case.get("borrower_phone")), "closed": bool(case and case.get("closed_at"))}
 
 
-@app.put("/api/telegram/{chat_key}", response_model=ChatState)
+@app.put("/api/telegram/{chat_key}", response_model=ChatState, dependencies=[Depends(bot_only)])
 def set_chat(chat_key: str, body: ChatLangIn):
     if not _CHAT_KEY.match(chat_key) or body.lang not in _LANGS:
         raise HTTPException(422, "Unknown chat or language.")

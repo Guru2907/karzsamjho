@@ -130,4 +130,6 @@ An older database gets the newer columns and tables on start-up (db.init_db). Ph
 - Photos are kept as added (cleaned of hidden data, not blurred); the dialog asks helpers to cover Aadhaar or bank numbers.
 - Never "illegal", "fake" or "safe" about a lender; always the RBI list date.
 - Keys and DATABASE_URL live only in .env (git-ignored) and in Render's dashboard.
-- Known limits: an 8-digit code can in theory be guessed (no rate limit yet); the close reason is not in the hash chain.
+- Who may call what (D61): the web app's routes are open to anyone (a page in a browser cannot keep a secret). The bot's own routes (its memory per chat, the borrower's shared number) need the X-Bot-Key header, made from the bot token; without it 403. There is no list of every check and no list of every case.
+- A check is refused before any AI call when it is too big: photo 12 MB, voice note 2 MB, text 2,000 characters.
+- Known limits: an 8-digit code can in theory be guessed (no rate limit yet); no daily usage limit yet (P11); check ids are in order (chk_0042), so a check can be opened by guessing its id (it holds the offer's numbers and lender name, nothing personal); the close reason is not in the hash chain.

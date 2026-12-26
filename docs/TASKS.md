@@ -616,4 +616,6 @@ After 5:00 AM (D46): bug fixes, wording and rehearsal only. No new features.
 | P5 | Docs refresh after D60 (this file, ARCHITECTURE, README, CLAUDE, AGENTS, RUNBOOK, TESTING, START_HERE) | review | this PR |
 | P6 | Local Vite dev server shows a blank page ("Invalid hook call"), also on main | todo | separate PR |
 | P7 | Rate-limit wrong case-code guesses | todo | not agreed yet |
-
+| P10 | Lock the bot-only routes (X-Bot-Key), remove the list of every check, size caps on a check, health re-check floor | review | D61, this PR |
+| P11 | Daily usage limits per Telegram chat and per phone; limit on wrong case codes (P7) | todo | next PR |
+| P12 | The helper app works on phones only (a laptop sees the QR) | todo | after P11 |
